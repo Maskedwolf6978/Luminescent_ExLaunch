@@ -1,4 +1,6 @@
 #include "exlaunch.hpp"
+#include "externals/XLSXContent/PersonalTable.h"
+#include <atomic>
 #include "fs/fs_mount.hpp"
 #include "socket/Socket.h"
 #include "logger/logger.h"
@@ -94,6 +96,22 @@ HOOK_DEFINE_REPLACE(NoAction) {
     }
 };
 
+// Lore V0.03: diagnostic only; no stat values are changed.
+HOOK_DEFINE_TRAMPOLINE(LorePersonalGetParamTrace) {
+    static uint32_t Callback(XLSXContent::PersonalTable::SheetPersonal::Object* data,
+                             int32_t paramId, void* method) {
+        const uint32_t result = Orig(data, paramId, method);
+        if (data && data->fields.monsno == 491 && paramId >= 0 && paramId < 64) {
+            static std::atomic<uint64_t> seen{0};
+            const uint64_t bit = uint64_t{1} << paramId;
+            if (!(seen.fetch_or(bit, std::memory_order_relaxed) & bit)) {
+                Logger::log("[LoreTrace] Darkrai param=%d result=%u\n", paramId, result);
+            }
+        }
+        return result;
+    }
+};
+
 extern "C" void exl_main(void* x0, void* x1) {
     exl::hook::Initialize();
 
@@ -116,6 +134,9 @@ extern "C" void exl_main(void* x0, void* x1) {
 #endif
 
     MainInitHook::InstallAtSymbol("nnMain");
+#if DEBUG_BUILD
+    LorePersonalGetParamTrace::InstallAtOffset(0x024a0ff0);
+#endif
 
 #if DEBUG_BUILD
     exl_imgui_main();
