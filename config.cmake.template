@@ -10,7 +10,7 @@ set(FTP_PASS xyz123)
 
 # Modules
 add_module(
-        9                               # Module ID
+        1                               # Module ID
         RomBase                         # Module name
         INCLUDE include/nn              # Include directories
                 include/game
